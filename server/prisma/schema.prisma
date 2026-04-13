@@ -1,0 +1,146 @@
+// Prisma schema for practice app
+// Supports SQLite (default), PostgreSQL, and MongoDB
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// User model with roles for admin support
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String?
+  role      Role     @default(USER)
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  progress     UserProgress[]
+  answers      Answer[]
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+// Question categories
+model Category {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  description String?
+  parentId    String?
+  parent      Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryHierarchy")
+  questions   Question[]
+
+  @@map("categories")
+}
+
+// Question model
+model Question {
+  id          String   @id @default(uuid())
+  title       String
+  description String?  @db.Text
+  content     String   @db.Text
+  difficulty  Difficulty @default(MEDIUM)
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+  tags        String?  // Comma separated tags
+  options     Option[]
+  answers     Answer[]
+  correctOptionId String
+  explanation String?  @db.Text
+  source      String?
+  status      QuestionStatus @default(PUBLISHED)
+  viewCount   Int      @default(0)
+  solveCount  Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("questions")
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum QuestionStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+// Options for multiple choice questions
+model Option {
+  id          String   @id @default(uuid())
+  questionId  String
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  label       String   // A, B, C, D
+  content     String   @db.Text
+  isCorrect   Boolean  @default(false)
+  explanation String?
+
+  @@unique([questionId, label])
+  @@map("options")
+}
+
+// User's progress on questions
+model UserProgress {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  status     ProgressStatus @default(NOT_STARTED)
+  attempts   Int       @default(0)
+  lastAttemptAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([userId, questionId])
+  @@map("user_progress")
+}
+
+enum ProgressStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+// User's answer records
+model Answer {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  optionId   String
+  isCorrect  Boolean
+  timeSpent  Int      // Time spent in seconds
+  createdAt  DateTime @default(now())
+
+  @@map("answers")
+}
+
+// Refresh tokens for JWT authentication
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("refresh_tokens")
+}
